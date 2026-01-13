@@ -39,4 +39,3 @@ docker run --rm -it \
 docker tag tg-audio-summary-bot:latest YOUR_DOCKERHUB_USER/tg-audio-summary-bot:latest
 docker push YOUR_DOCKERHUB_USER/tg-audio-summary-bot:latest
 ```
-

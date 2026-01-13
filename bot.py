@@ -79,13 +79,25 @@ def http_json(
             raw = resp.read().decode("utf-8", errors="replace")
             return json.loads(raw or "{}")
     except HTTPError as e:
+        safe_url = re.sub(
+            r"(https?://api\.telegram\.org/bot)([^/]+)(/)",
+            r"\1<REDACTED>\3",
+            url,
+        )
         try:
             raw = e.read().decode("utf-8", errors="replace")
         except Exception:
             raw = ""
-        raise RuntimeError(f"HTTP {method} {url} failed: {e.code}\n{raw[:4000]}") from e
+        raise RuntimeError(
+            f"HTTP {method} {safe_url} failed: {e.code}\n{raw[:4000]}"
+        ) from e
     except URLError as e:
-        raise RuntimeError(f"HTTP {method} {url} failed (network): {e}") from e
+        safe_url = re.sub(
+            r"(https?://api\.telegram\.org/bot)([^/]+)(/)",
+            r"\1<REDACTED>\3",
+            url,
+        )
+        raise RuntimeError(f"HTTP {method} {safe_url} failed (network): {e}") from e
 
 
 def download_bytes(url: str, *, timeout_sec: int = 300) -> bytes:
@@ -416,7 +428,7 @@ def run_pipeline(
     sum_timeout = int(os.getenv("SUM_TIMEOUT_SEC", "300"))
     tts_timeout = int(os.getenv("TTS_TIMEOUT_SEC", "300"))
     stt_retries = int(os.getenv("STT_RETRIES", "6"))
-    tts_retries = int(os.getenv("TTS_RETRIES", "3"))
+    tts_retries = int(os.getenv("TTS_RETRIES", "6"))
     retry_sleep = float(os.getenv("RETRY_SLEEP_SEC", "2.0"))
 
     if on_stage:
@@ -737,6 +749,19 @@ class Bot:
         try:
             self._process_job(chat_id, file_id, filename)
         except Exception as e:
+            if "file is too big" in str(e).lower():
+                tg_send_message(
+                    self.token,
+                    chat_id,
+                    "Не могу скачать этот файл через Telegram Bot API: Telegram отвечает `file is too big` на getFile.\n\n"
+                    "Что можно сделать:\n"
+                    "- отправить более короткое аудио или сжать (mp3/ogg)\n"
+                    "- отправить голосовое сообщение (обычно оно меньше)\n"
+                    "- разбить аудио на части и отправить несколькими сообщениями\n"
+                    "- прислать ссылку на файл (Google Drive/Dropbox/и т.п.) — тогда можно будет скачать не через Telegram",
+                )
+                log(f"Job failed chat={chat_id} (telegram file too big): {e}")
+                return
             tg_send_message(self.token, chat_id, f"Ошибка обработки: {e}")
             log(f"Job failed chat={chat_id}: {e}\n{traceback.format_exc()}")
 
