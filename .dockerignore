@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+bot_data/
+.env
+*.mp3
+*.wav
+*.ogg
+*.m4a
+*.flac
+

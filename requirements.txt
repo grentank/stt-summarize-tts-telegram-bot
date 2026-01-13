@@ -1,0 +1,2 @@
+# stdlib-only bot; no pip dependencies required
+
